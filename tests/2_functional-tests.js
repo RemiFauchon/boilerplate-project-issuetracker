@@ -1,20 +1,21 @@
 const chaiHttp = require('chai-http');
 const chai = require('chai');
 const assert = chai.assert;
-const { startServer } = require('../server');
+const { app } = require('../server');
 
 chai.use(chaiHttp);
 
+const server = app;
+
 suite('Functional Tests', function () {
-    let server;
 
-    suiteSetup(async function () {
-        server = await startServer();
-    });
+    // suiteSetup(async function () {
+    //     server = await startServer();
+    // });
 
-    suiteTeardown(function () {
-        server.close();
-    });
+    // suiteTeardown(function () {
+    //     server.close();
+    // });
 
     test('Create an issue with every field: POST request to /api/issues/{project}', function (done) {
         chai.request(server)
