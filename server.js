@@ -1,65 +1,68 @@
+
 'use strict';
 
-const express     = require('express');
-const bodyParser  = require('body-parser');
-const expect      = require('chai').expect;
-const cors        = require('cors');
+const express = require('express');
+const bodyParser = require('body-parser');
+const cors = require('cors');
 require('dotenv').config();
 
-const apiRoutes         = require('./routes/api.js');
-const fccTestingRoutes  = require('./routes/fcctesting.js');
-const runner            = require('./test-runner');
+const apiRoutes = require('./routes/api.js');
+const fccTestingRoutes = require('./routes/fcctesting.js');
+const runner = require('./test-runner');
+const myDB = require('./database.js');
 
-let app = express();
+const app = express();
 
 app.use('/public', express.static(process.cwd() + '/public'));
-
-app.use(cors({origin: '*'})); //For FCC testing purposes only
-
-
+app.use(cors({ origin: '*' }));
 
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
 
-//Sample front-end
 app.route('/:project/')
   .get(function (req, res) {
     res.sendFile(process.cwd() + '/views/issue.html');
   });
 
-//Index page (static HTML)
 app.route('/')
   .get(function (req, res) {
     res.sendFile(process.cwd() + '/views/index.html');
   });
 
-//For FCC testing purposes
-fccTestingRoutes(app);
+async function startServer() {
+  const db = await myDB();
 
-//Routing for API 
-apiRoutes(app);  
-    
-//404 Not Found Middleware
-app.use(function(req, res, next) {
-  res.status(404)
-    .type('text')
-    .send('Not Found');
-});
+  fccTestingRoutes(app);
+  apiRoutes(app, db);
 
-//Start our server and tests!
-const listener = app.listen(process.env.PORT || 3000, function () {
-  console.log('Your app is listening on port ' + listener.address().port);
-  if(process.env.NODE_ENV==='test') {
-    console.log('Running Tests...');
-    setTimeout(function () {
-      try {
+  app.use(function (req, res) {
+    res.status(404).type('text').send('Not Found');
+  });
+
+  return new Promise((resolve, reject) => {
+    const listener = app.listen(process.env.PORT || 3000, function () {
+      console.log('Your app is listening on port ' + listener.address().port);
+      resolve(listener);
+    });
+
+    listener.on('error', reject);
+  });
+}
+
+if (require.main === module) {
+  startServer()
+    .then(() => {
+      if (process.env.NODE_ENV === 'test') {
         runner.run();
-      } catch(e) {
-        console.log('Tests are not valid:');
-        console.error(e);
       }
-    }, 3500);
-  }
-});
+    })
+    .catch(err => {
+      console.error('Server startup error:', err);
+      process.exit(1);
+    });
+}
 
-module.exports = app; //for testing
+module.exports = {
+  app,
+  startServer
+};
